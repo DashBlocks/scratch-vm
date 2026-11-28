@@ -1647,20 +1647,7 @@ class Runtime extends EventEmitter {
             }
         }
 
-        if (
-            blockInfo.blockType === BlockType.REPORTER ||
-            blockInfo.blockType === BlockType.BOOLEAN ||
-            blockInfo.blockType === BlockType.ARRAY ||
-            blockInfo.blockType === BlockType.OBJECT
-        ) {
-            if (
-                !blockInfo.disableMonitor &&
-                context.inputList.length === 0 &&
-                !Object.values(blockInfo.arguments || {}).some(arg => arg.type === ArgumentType.EXPANDABLE)
-            ) {
-                blockJSON.checkboxInFlyout = true;
-            }
-        } else if (blockInfo.branchIconURI || blockInfo.blockType === BlockType.LOOP) {
+        if (blockInfo.branchIconURI || blockInfo.blockType === BlockType.LOOP) {
             // Add icon to the bottom right of a loop block
             blockJSON[`lastDummyAlign${outLineNum}`] = 'RIGHT';
             blockJSON[`message${outLineNum}`] = '%1';
@@ -1673,6 +1660,20 @@ class Runtime extends EventEmitter {
                 flip_rtl: true
             }];
             ++outLineNum;
+        }
+        if (
+            (
+                blockInfo.blockType === BlockType.REPORTER ||
+                blockInfo.blockType === BlockType.BOOLEAN ||
+                blockInfo.blockType === BlockType.ARRAY ||
+                blockInfo.blockType === BlockType.OBJECT
+            ) &&
+            !blockInfo.disableMonitor &&
+            !blockInfo.dualBlock &&
+            context.inputList.length === 0 &&
+            !Object.values(blockInfo.arguments || {}).some(arg => arg.type === ArgumentType.EXPANDABLE)
+        ) {
+            blockJSON.checkboxInFlyout = true;
         }
 
         const mutation = blockInfo.isDynamic ? `<mutation blockInfo="${xmlEscape(JSON.stringify(blockInfo))}"/>` : '';
