@@ -1378,31 +1378,38 @@ class ScriptTreeGenerator {
                 // It might be an extension block.
                 const blockInfo = this.getBlockInfo(block.opcode);
                 if (blockInfo) {
-                    if (this.usesCompiledExtPrimitives) {
-                        const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
-                        // eslint-disable-next-line no-use-before-define
-                        const irFunc = IRGenerator.getExtensionIR(category)?.command?.[opcode];
-                        if (irFunc) {
-                            try {
-                                const [inputs, yields] = irFunc(this, block, {
-                                    IntermediateInput,
-                                    IntermediateStackBlock,
-                                    IntermediateStack,
-                                    InputOpcode,
-                                    StackOpcode,
-                                    InputType,
-                                    SCALAR_TYPE,
-                                    LIST_TYPE
-                                });
-                                return new IntermediateStackBlock(
-                                    StackOpcode.COMPILED_EXT_PRIMITIVE,
-                                    {category, opcode, inputs: inputs ?? {}},
-                                    yields ?? false
-                                );
-                            } catch { /* ignore */ }
+                    const type = blockInfo.info.blockType;
+                    const dualBlock = blockInfo.info.dualBlock;
+                    if (
+                        type === BlockType.COMMAND || type === BlockType.CONDITIONAL ||
+                        type === BlockType.LOOP || dualBlock
+                    ) {
+                        if (this.usesCompiledExtPrimitives) {
+                            const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
+                            // eslint-disable-next-line no-use-before-define
+                            const irFunc = IRGenerator.getExtensionIR(category)?.command?.[opcode];
+                            if (irFunc) {
+                                try {
+                                    const [inputs, yields] = irFunc(this, block, {
+                                        IntermediateInput,
+                                        IntermediateStackBlock,
+                                        IntermediateStack,
+                                        InputOpcode,
+                                        StackOpcode,
+                                        InputType,
+                                        SCALAR_TYPE,
+                                        LIST_TYPE
+                                    });
+                                    return new IntermediateStackBlock(
+                                        StackOpcode.COMPILED_EXT_PRIMITIVE,
+                                        {category, opcode, inputs: inputs ?? {}},
+                                        yields ?? false
+                                    );
+                                } catch { /* ignore */ }
+                            }
                         }
+                        return this.descendCompatLayerStack(block);
                     }
-                    return this.descendCompatLayerStack(block);
                 }
             }
 
