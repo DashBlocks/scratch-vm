@@ -1,16 +1,15 @@
 class ExpandableBlocksUtil {
-    static getArgsStartedWith (args, argStart) {
+    static getArgsStartedWith (args, argNameStart) {
         if (!(
             typeof args === 'object' &&
             args instanceof Object &&
             !Array.isArray(args)
         )) return [];
-        const findedArgs = [];
-        for (let i = 1, done = false; !done; i++) {
-            done = !(`${argStart}${i}` in args);
-            if (!done) findedArgs.push(args[`${argStart}${i}`]);
-        }
-        return findedArgs;
+        return Object.entries(args)
+            .filter(([argName]) => argName.startsWith(argNameStart))
+            .sort(([argName1], [argName2]) =>
+                parseInt(argName1.substring(argNameStart.length), 10) - parseInt(argName2.substring(argNameStart.length), 10))
+            .map(([_, value]) => value);
     }
 }
 
