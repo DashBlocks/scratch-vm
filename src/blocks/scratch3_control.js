@@ -149,8 +149,9 @@ class Scratch3ControlBlocks {
     }
 
     ifElseExpandable (args, util) {
-        const branchCount = Cast.toNumber(args.mutation.branches);
-        const hasElse = Cast.toBoolean(args.mutation['ends-in-else']);
+        const expandableValue = Cast.toNumber(args.EXPANDABLE);
+        const branchCount = Math.floor(expandableValue / 2) + 1;
+        const hasElse = expandableValue % 2 === 0;
         const conditionBranchCount = hasElse ? branchCount - 1 : branchCount;
 
         for (let i = 1; i <= conditionBranchCount; i++) {
