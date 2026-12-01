@@ -73,7 +73,7 @@ class Scratch3OperatorsBlocks {
     mathExpandable (args) {
         const numbers = ExpandableBlocksUtil.getArgsStartedWith(args, 'NUM')
             .map(value => Cast.toNumber(value));
-        const menuValues = Cast.toList(args.mutation.menuvalues);
+        const menuValues = ExpandableBlocksUtil.getArgsStartedWith(args, 'OP');
         
         let idxOfOp;
         while ((idxOfOp = menuValues.indexOf('**')) !== 1) {
@@ -114,7 +114,7 @@ class Scratch3OperatorsBlocks {
 
     numbersComparatorExpandable (args) {
         const values = ExpandableBlocksUtil.getArgsStartedWith(args, 'STRING');
-        const menuValues = Cast.toList(args.mutation.menuvalues);
+        const menuValues = ExpandableBlocksUtil.getArgsStartedWith(args, 'OP');
 
         for (let i = 0; i < menuValues.length; i++) {
             if (
@@ -141,7 +141,7 @@ class Scratch3OperatorsBlocks {
     conditionsComparatorExpandable (args) {
         const bools = ExpandableBlocksUtil.getArgsStartedWith(args, 'BOOL')
             .map(value => Cast.toBoolean(value));
-        const menuValues = Cast.toList(args.mutation.menuvalues);
+        const menuValues = ExpandableBlocksUtil.getArgsStartedWith(args, 'OP');
 
         let idxOfOp;
         while ((idxOfOp = menuValues.indexOf('&&')) !== 1) {
