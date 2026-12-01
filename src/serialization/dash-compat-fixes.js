@@ -88,7 +88,7 @@ const transformExpandableBlocks = function (blocks) {
             delete block.mutation;
             block.fields.EXPANDABLE = [inputCount, null];
             for (let i = 0; i < menuValues.length; i++) {
-                block.fields['OP' + (i + 1)] = [menuValues[i], null];
+                block.fields['OP' + (i + 2)] = [menuValues[i], null];
             }
             break;
         }
