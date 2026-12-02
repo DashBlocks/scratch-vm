@@ -66,7 +66,11 @@ const transformExpandableBlocks = function (blocks) {
             const branchesCount = parseInt(block.mutation.branches, 10);
             const endsInElse = block.mutation['ends-in-else'] === 'true';
             delete block.mutation;
-            block.fields.EXPANDABLE = [branchesCount * 2 - !endsInElse, null];
+            block.fields.EXPANDABLE = {
+                name: 'EXPANDABLE',
+                value: branchesCount * 2 - !endsInElse,
+                id: null
+            };
             break;
         }
 
@@ -86,9 +90,17 @@ const transformExpandableBlocks = function (blocks) {
                 menuValues = [];
             }
             delete block.mutation;
-            block.fields.EXPANDABLE = [inputCount, null];
+            block.fields.EXPANDABLE = {
+                name: 'EXPANDABLE',
+                value: inputCount,
+                id: null
+            };
             for (let i = 0; i < menuValues.length; i++) {
-                block.fields['OP' + (i + 2)] = [menuValues[i], null];
+                block.fields['OP' + (i + 2)] = {
+                    name: 'OP' + (i + 2),
+                    value: menuValues[i],
+                    id: null
+                };
             }
             break;
         }
@@ -102,7 +114,11 @@ const transformExpandableBlocks = function (blocks) {
             }
             const inputCount = parseInt(block.mutation.inputcount, 10);
             delete block.mutation;
-            block.fields.EXPANDABLE = [inputCount, null];
+            block.fields.EXPANDABLE = {
+                name: 'EXPANDABLE',
+                value: inputCount,
+                id: null
+            };
             break;
         }
         }
