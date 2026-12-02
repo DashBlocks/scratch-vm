@@ -1,5 +1,6 @@
 /**
  * Fix various backwards-incompatible changes that Scratch made in the spork migration.
+ * Runned after blocks deserialization.
  * @param {object} blocks Blocks, mutated in-place.
  */
 const fixSporkCompatibility = function (blocks) {
@@ -48,6 +49,7 @@ const fixSporkCompatibility = function (blocks) {
 
 /*
  * Transform old expandable blocks, that uses mutation, into new expandable blocks, that uses EXPANDABLE field.
+ * Runned before blocks deserialization.
  * @param {object} blocks Blocks, mutated in-place.
  */
 const transformExpandableBlocks = function (blocks) {
@@ -66,11 +68,7 @@ const transformExpandableBlocks = function (blocks) {
             const branchesCount = parseInt(block.mutation.branches, 10);
             const endsInElse = block.mutation['ends-in-else'] === 'true';
             delete block.mutation;
-            block.fields.EXPANDABLE = {
-                name: 'EXPANDABLE',
-                value: branchesCount * 2 - !endsInElse,
-                id: null
-            };
+            block.fields.EXPANDABLE = [(branchesCount - 1) * 2 + !endsInElse, null];
             break;
         }
 
@@ -90,17 +88,9 @@ const transformExpandableBlocks = function (blocks) {
                 menuValues = [];
             }
             delete block.mutation;
-            block.fields.EXPANDABLE = {
-                name: 'EXPANDABLE',
-                value: inputCount,
-                id: null
-            };
+            block.fields.EXPANDABLE = [inputCount, null];
             for (let i = 0; i < menuValues.length; i++) {
-                block.fields['OP' + (i + 2)] = {
-                    name: 'OP' + (i + 2),
-                    value: menuValues[i],
-                    id: null
-                };
+                block.fields['OP' + (i + 2)] = [menuValues[i] === '=' ? '==' : menuValues[i], null];
             }
             break;
         }
@@ -114,11 +104,7 @@ const transformExpandableBlocks = function (blocks) {
             }
             const inputCount = parseInt(block.mutation.inputcount, 10);
             delete block.mutation;
-            block.fields.EXPANDABLE = {
-                name: 'EXPANDABLE',
-                value: inputCount,
-                id: null
-            };
+            block.fields.EXPANDABLE = [inputCount, null];
             break;
         }
         }
