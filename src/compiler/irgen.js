@@ -326,13 +326,10 @@ class ScriptTreeGenerator {
                 spacer: this.descendInputOfBlock(block, 'SPACER')
             });
         case 'json_assign': {
+            const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else if (input.name !== 'MAIN') {
-                    inputs.push(this.descendInputOfBlock(block, input.name));
-                }
+            for (let i = 0; i < amount; i++) {
+                inputs.push(this.descendInputOfBlock(block, 'INPUT' + (i + 1)));
             }
             return new IntermediateInput(InputOpcode.JSON_ASSIGN, InputType.JSON, {
                 main: this.descendInputOfBlock(block, 'MAIN').toType(InputType.JSON),
@@ -384,13 +381,10 @@ class ScriptTreeGenerator {
                 item: this.descendInputOfBlock(block, 'ITEM')
             });
         case 'json_array_expandable': {
+            const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else {
-                    inputs.push(this.descendInputOfBlock(block, input.name));
-                }
+            for (let i = 0; i < amount; i++) {
+                inputs.push(this.descendInputOfBlock(block, 'INPUT' + (i + 1)));
             }
             return new IntermediateInput(InputOpcode.JSON_ARRAY_EXPANDABLE, InputType.ARRAY, {inputs});
         }
@@ -497,17 +491,11 @@ class ScriptTreeGenerator {
                 contains: this.descendInputOfBlock(block, 'STRING2').toType(InputType.STRING)
             });
         case 'operator_conditions_comparator_expandable': {
-            const menuValues = Cast.toList(block.mutation.menuvalues);
+            const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
-            let i = 0;
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else {
-                    if (i > 0) inputs.push(menuValues[i - 1]);
-                    inputs.push(this.descendInputOfBlock(block, input.name).toType(InputType.BOOLEAN));
-                    i++;
-                }
+            for (let i = 0; i < amount; i++) {
+                if (i > 0) input.push(block.fields['OP' + (i + 1)].value);
+                inputs.push(this.descendInputOfBlock(block, 'BOOL' + (i + 1)).toType(InputType.BOOLEAN));
             }
             return new IntermediateInput(InputOpcode.OP_CONDITIONS_COMPARATOR_EXPANDABLE, InputType.BOOLEAN, {inputs});
         }
@@ -532,13 +520,10 @@ class ScriptTreeGenerator {
                 right: this.descendInputOfBlock(block, 'STRING2').toType(InputType.STRING)
             });
         case 'operator_joinexpandable': {
+            const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else {
-                    inputs.push(this.descendInputOfBlock(block, input.name).toType(InputType.STRING));
-                }
+            for (let i = 0; i < amount; i++) {
+                inputs.push(this.descendInputOfBlock(block, 'INPUT' + (i + 1)).toType(InputType.STRING));
             }
             return new IntermediateInput(InputOpcode.OP_JOIN_EXPANDABLE, InputType.STRING, {inputs});
         }
@@ -588,17 +573,11 @@ class ScriptTreeGenerator {
                 right: this.descendInputOfBlock(block, 'NUM2').toType(InputType.NUMBER)
             });
         case 'operator_math_expandable': {
-            const menuValues = Cast.toList(block.mutation.menuvalues);
+            const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
-            let i = 0;
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else {
-                    if (i > 0) inputs.push(menuValues[i - 1]);
-                    inputs.push(this.descendInputOfBlock(block, input.name).toType(InputType.NUMBER));
-                    i++;
-                }
+            for (let i = 0; i < amount; i++) {
+                if (i > 0) input.push(block.fields['OP' + (i + 1)].value);
+                inputs.push(this.descendInputOfBlock(block, 'NUM' + (i + 1)).toType(InputType.NUMBER));
             }
             return new IntermediateInput(InputOpcode.OP_MATH, InputType.NUMBER_OR_NAN, {inputs});
         }
@@ -607,14 +586,12 @@ class ScriptTreeGenerator {
                 operand: this.descendInputOfBlock(block, 'OPERAND').toType(InputType.BOOLEAN)
             });
         case 'operator_numbers_comparator_expandable': {
-            const menuValues = Cast.toList(block.mutation.menuvalues);
+            const amount = Number(block.fields.EXPANDABLE.value);
+            const menuValues = [];
             const inputs = [];
-            for (const input of Object.values(block.inputs)) {
-                if (input.block === null || typeof input.block === 'undefined') {
-                    delete block.inputs[input.name];
-                } else {
-                    inputs.push(this.descendInputOfBlock(block, input.name));
-                }
+            for (let i = 0; i < amount; i++) {
+                if (i > 0) menuValues.push(block.fields['OP' + (i + 1)].value);
+                inputs.push(this.descendInputOfBlock(block, 'STRING' + (i + 1)));
             }
             return new IntermediateInput(InputOpcode.OP_NUMBERS_COMPARATOR_EXPANDABLE, InputType.BOOLEAN, {
                 menuValues,
@@ -991,8 +968,9 @@ class ScriptTreeGenerator {
                 whenFalse: this.descendSubstack(block, 'SUBSTACK2')
             });
         case 'control_if_else_expandable': {
-            const branchCount = Cast.toNumber(block.mutation.branches);
-            const hasElse = block.mutation['ends-in-else'] === 'true';
+            const amount = Number(block.fields.EXPANDABLE.value);
+            const branchCount = Math.floor(amount / 2) + 1;
+            const hasElse = amount % 2 === 0;
             const branches = [];
             const conditionBranchCount = hasElse ? branchCount - 1 : branchCount;
             for (let i = 1; i <= conditionBranchCount; i++) {
