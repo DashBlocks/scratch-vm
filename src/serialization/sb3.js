@@ -1185,8 +1185,11 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
         sprite.name = object.name;
     }
     if (Object.prototype.hasOwnProperty.call(object, 'blocks')) {
+        // Take a first pass to transform old expandable blocks into new
+        transformExpandableBlocks(object.blocks);
+        // Take a second pass to deserialize blocks
         deserializeBlocks(object.blocks);
-        // Take a second pass to create objects and add extensions
+        // Take a trird pass to create objects and add extensions
         for (const blockId in object.blocks) {
             if (!Object.prototype.hasOwnProperty.call(object.blocks, blockId)) continue;
             const blockJSON = object.blocks[blockId];
@@ -1198,9 +1201,8 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
                 extensions.extensionIDs.add(extensionID);
             }
         }
-        // Take a third pass to fix various things.
+        // Take a fourth pass to fix various things that spork broke.
         fixSporkCompatibility(object.blocks);
-        transformExpandableBlocks(object.blocks);
     }
     // Costumes from JSON.
     const {costumePromises} = assets;
