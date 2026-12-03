@@ -152,14 +152,20 @@ const executeInCompatibilityLayer = function*(inputs, blockFunction, isWarp, use
 
     const finish = (returnValue) => {
         if (branchInfo) {
-            if (typeof returnValue === 'undefined' && blockUtility._startedBranch) {
+            if (branchInfo.execReturnsBranch && typeof returnValue === 'undefined' && blockUtility._startedBranch) {
                 branchInfo.isLoop = blockUtility._startedBranch[1];
                 branchInfo.options = blockUtility._startedBranch[2] || {};
                 return blockUtility._startedBranch[0];
+            } else if (branchInfo.execReturnsBranch) {
+                branchInfo.isLoop = branchInfo.defaultIsLoop;
+                branchInfo.options = {};
+                return returnValue;
+            } else if (blockUtility._startedBranch) {
+                branchInfo.isLoop = blockUtility._startedBranch[1];
+                branchInfo.options = blockUtility._startedBranch[2] || {};
+                branchInfo.branch = blockUtility._startedBranch[0];
+                return returnValue;
             }
-            branchInfo.isLoop = branchInfo.defaultIsLoop;
-            branchInfo.options = {};
-            return returnValue;
         }
         return returnValue;
     };
@@ -216,13 +222,15 @@ const executeInCompatibilityLayer = function*(inputs, blockFunction, isWarp, use
 
 /**
  * @param {boolean} isLoop True if the block is a LOOP by default (can be overridden by startBranch() call)
+ * @param {boolean} execReturnsBranch True if the block execution must return started branch.
  * @returns {unknown} Branch info object for compatibility layer.
  */
-runtimeFunctions.createBranchInfo = `const createBranchInfo = (isLoop) => ({
+runtimeFunctions.createBranchInfo = `const createBranchInfo = (isLoop, execReturnsBranch = true) => ({
     defaultIsLoop: isLoop,
     isLoop: false,
     options: {},
     branch: 0,
+    execReturnsBranch,
     runnedCatcherBranch: null,
     stackFrame: {}
 });`;
