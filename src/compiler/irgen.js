@@ -494,7 +494,7 @@ class ScriptTreeGenerator {
             const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
             for (let i = 0; i < amount; i++) {
-                if (i > 0) input.push(block.fields['OP' + (i + 1)].value);
+                if (i > 0) inputs.push(block.fields['OP' + (i + 1)].value);
                 inputs.push(this.descendInputOfBlock(block, 'BOOL' + (i + 1)).toType(InputType.BOOLEAN));
             }
             return new IntermediateInput(InputOpcode.OP_CONDITIONS_COMPARATOR_EXPANDABLE, InputType.BOOLEAN, {inputs});
@@ -576,7 +576,7 @@ class ScriptTreeGenerator {
             const amount = Number(block.fields.EXPANDABLE.value);
             const inputs = [];
             for (let i = 0; i < amount; i++) {
-                if (i > 0) input.push(block.fields['OP' + (i + 1)].value);
+                if (i > 0) inputs.push(block.fields['OP' + (i + 1)].value);
                 inputs.push(this.descendInputOfBlock(block, 'NUM' + (i + 1)).toType(InputType.NUMBER));
             }
             return new IntermediateInput(InputOpcode.OP_MATH, InputType.NUMBER_OR_NAN, {inputs});
@@ -1680,22 +1680,37 @@ class ScriptTreeGenerator {
      */
     descendCompatLayerInput (block) {
         const inputs = {};
-        const fields = {};
         for (const name of Object.keys(block.inputs)) {
-            if (block.inputs[name].block === null || typeof block.inputs[name].block === 'undefined') {
-                delete block.inputs[name];
-            } else {
-                inputs[name] = this.descendInputOfBlock(block, name, true);
+            if (!name.startsWith('SUBSTACK')) {
+                if (block.inputs[name].block === null ||
+                    typeof block.inputs[name].block === 'undefined') {
+                    delete block.inputs[name];
+                } else {
+                    inputs[name] = this.descendInputOfBlock(block, name, true);
+                }
             }
         }
+        
+        const fields = {};
         for (const name of Object.keys(block.fields)) {
             fields[name] = block.fields[name].value;
         }
+
+        const substacks = {};
+        for (const inputName in block.inputs) {
+            if (!inputName.startsWith('SUBSTACK')) continue;
+            const branchNum = inputName === 'SUBSTACK' ? 1 : +inputName.substring('SUBSTACK'.length);
+            if (!isNaN(branchNum)) {
+                substacks[branchNum] = this.descendSubstack(block, inputName);
+            }
+        }
+
         return new IntermediateInput(InputOpcode.COMPATIBILITY_LAYER, InputType.ANY, {
             opcode: block.opcode,
             id: block.id,
             inputs,
-            fields
+            fields,
+            substacks
         }, true);
     }
 
@@ -1726,13 +1741,11 @@ class ScriptTreeGenerator {
         const blockInfo = this.getBlockInfo(block.opcode);
         const blockType = (blockInfo && blockInfo.info && blockInfo.info.blockType) || BlockType.COMMAND;
         const substacks = {};
-        if (blockType === BlockType.CONDITIONAL || blockType === BlockType.LOOP) {
-            for (const inputName in block.inputs) {
-                if (!inputName.startsWith('SUBSTACK')) continue;
-                const branchNum = inputName === 'SUBSTACK' ? 1 : +inputName.substring('SUBSTACK'.length);
-                if (!isNaN(branchNum)) {
-                    substacks[branchNum] = this.descendSubstack(block, inputName);
-                }
+        for (const inputName in block.inputs) {
+            if (!inputName.startsWith('SUBSTACK')) continue;
+            const branchNum = inputName === 'SUBSTACK' ? 1 : +inputName.substring('SUBSTACK'.length);
+            if (!isNaN(branchNum)) {
+                substacks[branchNum] = this.descendSubstack(block, inputName);
             }
         }
 
