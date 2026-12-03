@@ -209,7 +209,64 @@ class JSGenerator {
 
         case InputOpcode.COMPATIBILITY_LAYER:
             // Compatibility layer inputs never use flags.
-            return `(${this.generateCompatibilityLayerCall(node, false)})`;
+            if (Object.keys(node.substacks).length > 0) {
+                const result = this.localVariables.next();
+                const thrownValue = this.thrownValueProps.next();
+                const call = this.createFunctionCall(
+                    {branchVariable: 'createBranchInfo(false, false)'},
+                    ({branchVariable}) => [
+                        `let ${result};`,
+                        `while (true) {`,
+                        `try {`,
+                        
+                        `if (${branchVariable}.runnedCatcherBranch) {`,
+                        `${branchVariable}.branch = ${branchVariable}.runnedCatcherBranch;`,
+                        `} else {`, // close if
+                        `${branchVariable}.branch = undefined;`,
+                        `${result} = ${this.generateCompatibilityLayerCall(node, false, branchVariable)};`,
+                        `if (typeof ${branchVariable}.branch === "undefined") break;`,
+                        `}`, // close else
+
+                        `switch (${branchVariable}.branch) {`,
+                        ...Object.entries(node.substacks).flatMap(([index, substack]) => {
+                            const ogSource = this.source;
+                            this.source = '';
+                            this.descendStack(substack, new Frame(false));
+                            const stackSource = this.source;
+                            this.source = ogSource;
+                            return [
+                                `case ${+index}: {`,
+                                stackSource,
+                                `break;`,
+                                `}`,
+                            ];
+                        }),
+                        `}`, // close switch
+                        `if (${branchVariable}.runnedCatcherBranch) ${branchVariable}.runnedCatcherBranch = null;`,
+                        `if (!${branchVariable}.isLoop) break;`,
+
+                        `} catch (${thrownValue}) {`, // close try
+                        `if (${branchVariable}.runnedCatcherBranch || typeof ${branchVariable}.options?.catcherBranchNum !== "number" || !(${thrownValue} instanceof globalState.DashError || ${thrownValue}?.[globalState.EXPECTED_THROWABLE])) throw ${thrownValue};`,
+                        `${branchVariable}.runnedCatcherBranch = ${branchVariable}.options.catcherBranchNum;`,
+                        `}`, // close catch
+                        (() => {
+                            const ogSource = this.source;
+                            this.source = '';
+                            this.yieldLoop();
+                            const yieldSource = this.source;
+                            this.source = ogSource;
+                            return yieldSource;
+                        })(),
+                        `}`, // close while
+                        
+                        `return ${result};`,
+                    ],
+                    false
+                );
+                return `(${call})`;
+            } else {
+                return `(${this.generateCompatibilityLayerCall(node, false)})`;
+            }
 
         case InputOpcode.OLD_COMPILER_COMPATIBILITY_LAYER:
             return this.oldCompilerStub.descendInputFromNewCompiler(block);
@@ -610,7 +667,7 @@ class JSGenerator {
             }
             const call = this.createFunctionCall(
                 {jsonVar: this.descendInput(json), valueVar: this.descendInput(value)},
-                ({jsonVar, valueVar}) => `Array.isArray(${jsonVar}) ? ${jsonVar}.includes(${valueVar}) : ${jsonVar}.values().toArray().includes(${valueVar})`
+                ({jsonVar, valueVar}) => [`return Array.isArray(${jsonVar}) ? ${jsonVar}.includes(${valueVar}) : ${jsonVar}.values().toArray().includes(${valueVar});`]
             );
             return `(${call})`;
         }
@@ -679,7 +736,7 @@ class JSGenerator {
         case InputOpcode.JSON_OBJECT_ITEM_OF: {
             const call = this.createFunctionCall(
                 {value: this.descendInput(node.value), key: this.descendInput(node.key)},
-                ({value, key}) => `!${value}.has(${key}) ? "" : ${value}.get(${key})`
+                ({value, key}) => [`return !${value}.has(${key}) ? "" : ${value}.get(${key});`]
             );
             return `(${call})`;
         }
@@ -734,6 +791,38 @@ class JSGenerator {
                 this.source += `while (${branchVariable}.branch = ${branchVariable}.runnedCatcherBranch || +(${this.generateCompatibilityLayerCall(node, false, branchVariable)})) {\n`;
                 this.source += `try {\n`;
 
+                this.source += `switch (${branchVariable}.branch) {\n`;
+                for (const index in node.substacks) {
+                    this.source += `case ${+index}: {\n`;
+                    this.descendStack(node.substacks[index], new Frame(false));
+                    this.source += `break;\n`;
+                    this.source += `}\n`; // close case
+                }
+                this.source += `}\n`; // close switch
+                this.source += `if (${branchVariable}.runnedCatcherBranch) ${branchVariable}.runnedCatcherBranch = null;\n`;
+                this.source += `if (!${branchVariable}.isLoop) break;\n`;
+
+                const thrownValue = this.thrownValueProps.next();
+                this.source += `} catch (${thrownValue}) {\n`; // close try
+                this.source += `if (${branchVariable}.runnedCatcherBranch || typeof ${branchVariable}.options?.catcherBranchNum !== "number" || !(${thrownValue} instanceof globalState.DashError || ${thrownValue}?.[globalState.EXPECTED_THROWABLE])) throw ${thrownValue};\n`;
+                this.source += `${branchVariable}.runnedCatcherBranch = ${branchVariable}.options.catcherBranchNum;\n`;
+                this.source += `}\n`; // close catch
+                this.yieldLoop();
+                this.source += `}\n`; // close while
+            } else if (Object.keys(node.substacks).length > 0) {
+                const branchVariable = this.localVariables.next();
+                this.source += `const ${branchVariable} = createBranchInfo(false, false);\n`;
+                this.source += `while (true) {\n`;
+
+                this.source += `if (${branchVariable}.runnedCatcherBranch) {\n`;
+                this.source += `${branchVariable}.branch = ${branchVariable}.runnedCatcherBranch;\n`;
+                this.source += `} else {\n`; // close if
+                this.source += `${branchVariable}.branch = undefined;\n`;
+                this.source += `${this.generateCompatibilityLayerCall(node, false, branchVariable)};\n`;
+                this.source += `if (typeof ${branchVariable}.branch === "undefined") break;\n`;
+                this.source += `}\n`; // close else
+
+                this.source += `try {\n`;
                 this.source += `switch (${branchVariable}.branch) {\n`;
                 for (const index in node.substacks) {
                     this.source += `case ${+index}: {\n`;
@@ -1479,9 +1568,9 @@ class JSGenerator {
             }
             result += props.join(',');
         }
-        result += ') {return ';
-        result += func(funcProps);
-        result += ';})';
+        result += ') {\n';
+        result += func(funcProps).join('\n') + '\n';
+        result += '})';
 
         result += '(';
         result += Object.values(valuesJS).join(',');
