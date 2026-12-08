@@ -85,8 +85,6 @@ class ScriptTreeGenerator {
 
         this.usesCompiledExtPrimitives = true;
 
-        this.descendedVisualReport = false;
-
         this.namesOfCostumesAndSounds = new Set();
         for (const target of this.runtime.targets) {
             if (target.isOriginal) {
@@ -1362,7 +1360,7 @@ class ScriptTreeGenerator {
                     const dualBlock = blockInfo.info.dualBlock;
                     if (
                         type === BlockType.COMMAND || type === BlockType.CONDITIONAL ||
-                        type === BlockType.LOOP || (dualBlock && (this.descendedVisualReport || !this.thread.stackClick || block.next))
+                        type === BlockType.LOOP || (dualBlock && (!this.thread.stackClick || !block.topLevel || block.next))
                     ) {
                         if (this.usesCompiledExtPrimitives) {
                             const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
@@ -1395,7 +1393,6 @@ class ScriptTreeGenerator {
 
             const asVisualReport = this.descendVisualReport(block);
             if (asVisualReport) {
-                this.descendedVisualReport = true;
                 return asVisualReport;
             }
 
@@ -1541,7 +1538,7 @@ class ScriptTreeGenerator {
      * @returns {IntermediateStackBlock | null}
      */
     descendVisualReport (block) {
-        if (!this.thread.stackClick || block.next) {
+        if (!this.thread.stackClick || !block.topLevel || block.next) {
             return null;
         }
         try {
@@ -1854,6 +1851,7 @@ class ScriptTreeGenerator {
     generate (topBlockId) {
         this.blocks.populateProcedureCache();
 
+        this.firstDescending
         this.script.topBlockId = topBlockId;
 
         const topBlock = this.getBlockById(topBlockId);
