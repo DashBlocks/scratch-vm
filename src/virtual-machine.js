@@ -428,6 +428,7 @@ class VirtualMachine extends EventEmitter {
 
     /**
      * Get Goboscript instances from its build.
+     * @param {string} baseURL Base URL to get Goboscript build from.
      */
     getGoboscriptTools (baseURL) {
         if (!goboscriptToolsPromise) {
@@ -451,6 +452,47 @@ class VirtualMachine extends EventEmitter {
         }
 
         return goboscriptToolsPromise;
+    }
+
+    /**
+     * Decompile current project into Goboscript.
+     * @param {string} baseURL Base URL to get Goboscript build from.
+     */
+    async decompileGoboscript (baseURL) {
+        const {sb2gs} = await this.getGoboscriptTools(baseURL);
+        const sb3 = await this.saveProjectSb3('uint8array');
+
+        const code = sb2gs.decompileCodeFiles(sb3);
+        if (code.error) throw new Error(code.error);
+
+        const assets = sb2gs.decompileAssetFiles(sb3);
+        if (assets.error) throw new Error(assets.error);
+
+        return {...code.value, ...assets.value};
+    }
+
+    /**
+     * Compile Goboscript into SB3 project.
+     * @param {string} baseURL Base URL to get Goboscript build from.
+     * @param {object} projectFiles Object of project files and their Goboscript content.
+     */
+    async compileGoboscript (baseURL, projectFiles) {
+        const {goboscript} = await this.getGoboscriptTools(baseURL);
+        const memFS = {files: {}};
+        const encoder = new TextEncoder();
+
+        for (const [path, content] of Object.entries(projectFiles)) {
+            const bytes = typeof content === 'string' ? encoder.encode(content) : content;
+            let binary = '';
+            for (const byte of bytes) binary += String.fromCharCode(byte);
+
+            memFS.files[`project/${path}`] = {inner: btoa(binary)};
+        }
+
+        const {file, artifact} = goboscript.build(memFS);
+        const sb3 = Uint8Array.from(atob(file), char => char.charCodeAt(0));
+
+        return {sb3, artifact};
     }
 
     /**
