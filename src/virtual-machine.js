@@ -1254,6 +1254,8 @@ class VirtualMachine extends EventEmitter {
      */
     async installTargets (targets, extensions, wholeProject, layerOrder, options = {}) {
         await this.extensionManager.allAsyncExtensionsLoaded();
+        const previousEditingTargetId = options.preserveRuntime && this.editingTarget ?
+            this.editingTarget.id : null;
 
         let layerOrders = null;
         if (layerOrder) {
@@ -1293,8 +1295,14 @@ class VirtualMachine extends EventEmitter {
                 this.runtime.executableTargets.sort((a, b) => layerOrders.get(a) - layerOrders.get(b));
             }
 
+            // Preserve the selected target when replacing a project in place.
+            const previousEditingTarget = previousEditingTargetId ?
+                targets.find(target => target.id === previousEditingTargetId) : null;
+
             // Select the first target for editing, e.g., the first sprite.
-            if (wholeProject && (targets.length > 1)) {
+            if (previousEditingTarget) {
+                this.editingTarget = previousEditingTarget;
+            } else if (wholeProject && (targets.length > 1)) {
                 this.editingTarget = targets[1];
             } else {
                 this.editingTarget = targets[0];
