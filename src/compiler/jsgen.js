@@ -1353,7 +1353,7 @@ class JSGenerator {
         this.pushFrame(frame);
 
         const extJSInfoEntries = Object.entries(JSGenerator._extensionJSInfo);
-        for (const [category, info] of extJSInfoEntries)) {
+        for (const [category, info] of extJSInfoEntries) {
             const jsFunc = info?.stackStart;
             if (!jsFunc) continue;
             try {
@@ -1370,7 +1370,7 @@ class JSGenerator {
         }
 
         extJSInfoEntries.reverse();
-        for (const [category, info] of extJSInfoEntries)) {
+        for (const [category, info] of extJSInfoEntries) {
             const jsFunc = info?.stackEnd;
             if (!jsFunc) continue;
             try {
@@ -1683,7 +1683,7 @@ class JSGenerator {
     compile () {
         if (this.script.stack) {
             const extJSInfoEntries = Object.entries(JSGenerator._extensionJSInfo);
-            for (const [category, info] of extJSInfoEntries)) {
+            for (const [category, info] of extJSInfoEntries) {
                 const jsFunc = info?.scriptStart;
                 if (!jsFunc) continue;
                 try {
@@ -1697,7 +1697,7 @@ class JSGenerator {
             this.descendStack(this.script.stack, new Frame(false));
     
             extJSInfoEntries.reverse();
-            for (const [category, info] of extJSInfoEntries)) {
+            for (const [category, info] of extJSInfoEntries) {
                 const jsFunc = info?.scriptEnd;
                 if (!jsFunc) continue;
                 try {
