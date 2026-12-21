@@ -1651,26 +1651,27 @@ class JSGenerator {
             script += 'let t;\n';
         }
 
-        script += 'try {\n';
+        if (!this.isProcedure) {
+            script += 'try {\n';
+        }
 
         script += this.source;
 
-        const thrownValue = this.thrownValueProps.next();
-        script += `} catch (${thrownValue}) {\n`;
-
-        script += 'if (thread.stackClick) {\n'
-        script += `if (${thrownValue}?.[globalState.EXPECTED_THROWABLE]) {\n`;
-        script += `runtime.visualReport(target, "${sanitize(this.script.topBlockId)}", ${thrownValue}.value, {isUncaught: true});\n`;
-        script += '} else {\n';
-        script += `runtime.visualReport(target, "${sanitize(this.script.topBlockId)}", ${thrownValue}, {isUncaught: true, isUnexpected: !(${thrownValue} instanceof globalState.DashError)});\n`;
-        script += '}\n';
-        if (this.isProcedure) {
-            script += 'retire(); yield;\n';
-        } else {
+        if (!this.isProcedure) {
+            const thrownValue = this.thrownValueProps.next();
+            script += `} catch (${thrownValue}) {\n`;
+    
+            script += 'if (thread.stackClick) {\n'
+            script += `if (${thrownValue}?.[globalState.EXPECTED_THROWABLE]) {\n`;
+            script += `runtime.visualReport(target, "${sanitize(this.script.topBlockId)}", ${thrownValue}.value, {isUncaught: true});\n`;
+            script += '} else {\n';
+            script += `runtime.visualReport(target, "${sanitize(this.script.topBlockId)}", ${thrownValue}, {isUncaught: true, isUnexpected: !(${thrownValue} instanceof globalState.DashError)});\n`;
+            script += '}\n';
             script += 'retire(); return;\n';
+            script += '}}';
         }
 
-        script += '}}}; })';
+        script += '}; })';
 
         return script;
     }
