@@ -211,14 +211,20 @@ class ExtensionManager {
         const extension = this.builtinExtensions[extensionId]();
         const extensionInstance = new extension(this.runtime);
 
-        const {IRGenerator} = require('../compiler/irgen');
-        const JSGenerator = require('../compiler/jsgen');
         if ('getCompileInfo' in extensionInstance) {
+            const {IRGenerator} = require('../compiler/irgen');
+            const JSGenerator = require('../compiler/jsgen');
+            const compilerImports = {
+                ...require('../compiler/enums.js'),
+                ...require('../compiler/intermediate'),
+                ...JSGenerator.unstable_exports,
+                SCALAR_TYPE: '',
+                LIST_TYPE: 'list'
+            };
             try {
-                const extCompileInfo = extensionInstance.getCompileInfo();
-                if (!('ir' in extCompileInfo && 'js' in extCompileInfo)) throw new Error();
-                IRGenerator.setExtensionIR(extensionId, extCompileInfo.ir);
-                JSGenerator.setExtensionJS(extensionId, extCompileInfo.js);
+                const { ir, js } = extensionInstance.getCompileInfo(compilerImports);
+                if (ir) IRGenerator.setExtensionIR(extensionId, ir);
+                if (js) JSGenerator.setExtensionJS(extensionId, js);
             } catch {
                 throw new Error(`Cannot register compile info of extension: ${extensionId}`);
             }
@@ -326,16 +332,22 @@ class ExtensionManager {
 
             const {IRGenerator} = require('../compiler/irgen');
             const JSGenerator = require('../compiler/jsgen');
+            const compilerImports = {
+                ...require('../compiler/enums.js'),
+                ...require('../compiler/intermediate'),
+                ...JSGenerator.unstable_exports,
+                SCALAR_TYPE: '',
+                LIST_TYPE: 'list'
+            };
 
             for (const extensionObject of extensionObjects) {
                 const extensionInfo = extensionObject.getInfo();
                 this.extensionsIDs.push(extensionInfo.id);
                 if ('getCompileInfo' in extensionObject) {
                     try {
-                        const extCompileInfo = extensionObject.getCompileInfo();
-                        if (!('ir' in extCompileInfo && 'js' in extCompileInfo)) throw new Error();
-                        IRGenerator.setExtensionIR(extensionInfo.id, extCompileInfo.ir);
-                        JSGenerator.setExtensionJS(extensionInfo.id, extCompileInfo.js);
+                        const { ir, js } = extensionObject.getCompileInfo(compilerImports);
+                        if (ir) IRGenerator.setExtensionIR(extensionInfo.id, ir);
+                        if (js) JSGenerator.setExtensionJS(extensionInfo.id, js);
                     } catch {
                         throw new Error(`Cannot register compile info of extension: ${extensionInfo.id}`);
                     }
