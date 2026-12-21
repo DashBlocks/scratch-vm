@@ -228,19 +228,12 @@ class JSGenerator {
                         `}`, // close else
 
                         `switch (${branchVariable}.branch) {`,
-                        ...Object.entries(node.substacks).flatMap(([index, substack]) => {
-                            const ogSource = this.source;
-                            this.source = '';
-                            this.descendStack(substack, new Frame(false));
-                            const stackSource = this.source;
-                            this.source = ogSource;
-                            return [
-                                `case ${+index}: {`,
-                                stackSource,
-                                `break;`,
-                                `}`,
-                            ];
-                        }),
+                        ...Object.entries(node.substacks).flatMap(([index, substack]) => [
+                            `case ${+index}: {`,
+                            this.descendStackInline(substack, new Frame(false)),
+                            `break;`,
+                            `}`,
+                        ]),
                         `}`, // close switch
                         `if (${branchVariable}.runnedCatcherBranch) ${branchVariable}.runnedCatcherBranch = null;`,
                         `if (!${branchVariable}.isLoop) break;`,
@@ -249,14 +242,7 @@ class JSGenerator {
                         `if (${branchVariable}.runnedCatcherBranch || typeof ${branchVariable}.options?.catcherBranchNum !== "number" || !(${thrownValue} instanceof globalState.DashError || ${thrownValue}?.[globalState.EXPECTED_THROWABLE])) throw ${thrownValue};`,
                         `${branchVariable}.runnedCatcherBranch = ${branchVariable}.options.catcherBranchNum;`,
                         `}`, // close catch
-                        (() => {
-                            const ogSource = this.source;
-                            this.source = '';
-                            this.yieldLoop();
-                            const yieldSource = this.source;
-                            this.source = ogSource;
-                            return yieldSource;
-                        })(),
+                        this.yieldLoopInline(),
                         `}`, // close while
                         
                         `return ${result};`,
@@ -301,25 +287,6 @@ class JSGenerator {
             } else if (block.isSometimesType(InputType.STRING)) {
                 return `"${sanitize(node.value.toString())}"`;
             } throw new Error(`JS: Unknown constant input type '${block.type}'.`);
-
-        case InputOpcode.COMPILED_EXT_PRIMITIVE: {
-            const {category, opcode, inputs} = node;
-            delete node.category;
-            delete node.opcode;
-            delete node.inputs;
-            Object.assign(node, inputs);
-            const jsFunc = JSGenerator.getExtensionJS(category)?.reporter?.[opcode];
-            if (!jsFunc) {
-                log.warn(`JS: Unknown extension primitive: ${category}_${opcode}`, node);
-                throw new Error(`JS: Unknown extension primitive: ${category}_${opcode}`);
-            }
-            try {
-                return jsFunc(this, block, node, {...JSGenerator.unstable_exports, InputType});
-            } catch {
-                log.warn(`JS: Cannot generate JS for extension primitive: ${category}_${opcode}`, node);
-                throw new Error(`JS: Cannot generate JS for extension primitive: ${category}_${opcode}`);
-            }
-        }
 
         case InputOpcode.SENSING_KEY_DOWN:
             return `runtime.ioDevices.keyboard.getKeyIsDown(${this.descendInput(node.key)})`;
@@ -763,6 +730,19 @@ class JSGenerator {
             return `(${CONSOLE} ? ${CONSOLE}.state.linesCount : 0)`;
 
         default:
+            // It might be an extension block.
+            for (const [category, info] of Object.entries(JSGenerator._extensionJSInfo)) {
+                const jsFunc = info?.reporter;
+                if (!jsFunc) continue;
+                try {
+                    const valueJS = jsFunc(this, block, node);
+                    if (valueJS) return valueJS;
+                } catch (error) {
+                    log.warn(`JS: Unexpected error in "reporter" compiler extender, registered by extension: ${category}`, node, error);
+                    throw new Error(`JS: Unexpected error in "reporter" compiler extender, registered by extension: ${category}`);
+                }
+            }
+
             log.warn(`JS: Unknown input: ${block.opcode}`, node);
             throw new Error(`JS: Unknown input: ${block.opcode}`);
         }
@@ -853,26 +833,6 @@ class JSGenerator {
 
         case InputOpcode.OLD_COMPILER_COMPATIBILITY_LAYER:
             return this.oldCompilerStub.descendStackedBlockFromNewCompiler(block);
-
-        case StackOpcode.COMPILED_EXT_PRIMITIVE: {
-            const {category, opcode, inputs} = node;
-            delete node.category;
-            delete node.opcode;
-            delete node.inputs;
-            Object.assign(node, inputs);
-            const jsFunc = JSGenerator.getExtensionJS(category)?.command?.[opcode];
-            if (!jsFunc) {
-                log.warn(`JS: Unknown extension primitive: ${category}_${opcode}`, node);
-                throw new Error(`JS: Unknown extension primitive: ${category}_${opcode}`);
-            }
-            try {
-                jsFunc(this, block, node, {...JSGenerator.unstable_exports, InputType});
-            } catch {
-                log.warn(`JS: Cannot generate JS for extension primitive: ${category}_${opcode}`, node);
-                throw new Error(`JS: Cannot generate JS for extension primitive: ${category}_${opcode}`);
-            }
-            break;
-        }
 
         case StackOpcode.HAT_EDGE:
             this.isInHat = true;
@@ -1337,6 +1297,19 @@ class JSGenerator {
         }
 
         default:
+            // It might be an extension block.
+            for (const [category, info] of Object.entries(JSGenerator._extensionJSInfo)) {
+                const jsFunc = info?.command;
+                if (!jsFunc) continue;
+                try {
+                    const changed = jsFunc(this, block, node);
+                    if (changed) return;
+                } catch (error) {
+                    log.warn(`JS: Unexpected error in "command" compiler extender, registered by extension: ${category}`, node, error);
+                    throw new Error(`JS: Unexpected error in "command" compiler extender, registered by extension: ${category}`);
+                }
+            }
+            
             log.warn(`JS: Unknown stacked block: ${block.opcode}`, node);
             throw new Error(`JS: Unknown stacked block: ${block.opcode}`);
         }
@@ -1379,14 +1352,57 @@ class JSGenerator {
         // TODO: allow if/else to inherit values
         this.pushFrame(frame);
 
+        const extJSInfoEntries = Object.entries(JSGenerator._extensionJSInfo);
+        for (const [category, info] of extJSInfoEntries)) {
+            const jsFunc = info?.stackStart;
+            if (!jsFunc) continue;
+            try {
+                jsFunc(this, stack, frame);
+            } catch (error) {
+                log.warn(`JS: Unexpected error in "stackStart" compiler extender, registered by extension: ${category}`, stack, frame, error);
+                throw new Error(`JS: Unexpected error in "stackStart" compiler extender, registered by extension: ${category}`);
+            }
+        }
+
         for (let i = 0; i < stack.blocks.length; i++) {
             frame.isLastBlock = i === stack.blocks.length - 1;
             this.descendStackedBlock(stack.blocks[i]);
         }
 
+        extJSInfoEntries.reverse();
+        for (const [category, info] of extJSInfoEntries)) {
+            const jsFunc = info?.stackEnd;
+            if (!jsFunc) continue;
+            try {
+                jsFunc(this, stack, frame);
+            } catch (error) {
+                log.warn(`JS: Unexpected error in "stackEnd" compiler extender, registered by extension: ${category}`, stack, frame, error);
+                throw new Error(`JS: Unexpected error in "stackEnd" compiler extender, registered by extension: ${category}`);
+            }
+        }
+
         // Leaving a stack -- any assumptions made in the current stack do not apply outside of it
         // TODO: in if/else this might create an extra unused object
         this.popFrame();
+    }
+
+    /**
+     * @param {IntermediateStack} stack
+     * @param {Frame} frame
+     * @returns {string}
+     */
+    descendStackInline (stack, frame) {
+        // Save current source and set current source to empty.
+        const ogSource = this.source;
+        this.source = '';
+
+        this.descendStack(stack, frame);
+
+        // Save source of descended stack and restore previously saved source.
+        const stackSource = this.source;
+        this.source = ogSource;
+
+        return stackSource;
     }
 
     /**
@@ -1441,6 +1457,23 @@ class JSGenerator {
         } else {
             this.yieldNotWarp();
         }
+    }
+
+    /**
+     * @returns {string}
+     */
+    yieldLoopInline () {
+        // Save current source and set current source to empty.
+        const ogSource = this.source;
+        this.source = '';
+
+        this.yieldLoop();
+
+        // Save source of loop yielding and restore previously saved source.
+        const yieldSource = this.source;
+        this.source = ogSource;
+
+        return yieldSource;
     }
 
     /**
@@ -1648,7 +1681,31 @@ class JSGenerator {
      */
     compile () {
         if (this.script.stack) {
+            const extJSInfoEntries = Object.entries(JSGenerator._extensionJSInfo);
+            for (const [category, info] of extJSInfoEntries)) {
+                const jsFunc = info?.scriptStart;
+                if (!jsFunc) continue;
+                try {
+                    jsFunc(this);
+                } catch (error) {
+                    log.warn(`JS: Unexpected error in "scriptStart" compiler extender, registered by extension: ${category}`, this.script.stack, error);
+                    throw new Error(`JS: Unexpected error in "scriptStart" compiler extender, registered by extension: ${category}`);
+                }
+            }
+    
             this.descendStack(this.script.stack, new Frame(false));
+    
+            extJSInfoEntries.reverse();
+            for (const [category, info] of extJSInfoEntries)) {
+                const jsFunc = info?.scriptEnd;
+                if (!jsFunc) continue;
+                try {
+                    jsFunc(this);
+                } catch (error) {
+                    log.warn(`JS: Unexpected error in "scriptEnd" compiler extender, registered by extension: ${category}`, this.script.stack, error);
+                    throw new Error(`JS: Unexpected error in "scriptEnd" compiler extender, registered by extension: ${category}`);
+                }
+            }
         }
         this.stopScript();
 
@@ -1669,8 +1726,9 @@ class JSGenerator {
     static _extensionJSInfo = {};
     static setExtensionJS (id, info) {
         JSGenerator._extensionJSInfo[id] = {};
-        if ('command' in info) JSGenerator._extensionJSInfo[id].command = info.command;
-        if ('reporter' in info) JSGenerator._extensionJSInfo[id].reporter = info.reporter;
+        for (const prop of ['scriptStart', 'scriptEnd', 'stackStart', 'stackEnd', 'command', 'reporter']) {
+            if (prop in info) JSGenerator._extensionJSInfo[id][prop] = info[prop];
+        }
     }
     static getExtensionJS (id) {
         return JSGenerator._extensionJSInfo[id];
@@ -1685,6 +1743,7 @@ JSGenerator.unstable_exports = {
     VariablePool,
     PEN_EXT,
     PEN_STATE,
+    CONSOLE,
     Frame,
     sanitize
 };
