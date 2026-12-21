@@ -274,7 +274,7 @@ class DashCoreExample {
                 },
                 command: (_, block) => {
                     switch (block.opcode) {
-                        case `${EXT_ID}_exWithCompiledPrimitive`:
+                        case `${EXT_ID}_exampleWithInlineImage`:
                             return new IntermediateStackBlock(StackOpcode.NOP);
                     }
                 }
