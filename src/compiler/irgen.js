@@ -867,9 +867,9 @@ class ScriptTreeGenerator {
                         type === BlockType.REPORTER || type === BlockType.BOOLEAN ||
                         type === BlockType.ARRAY || type === BlockType.OBJECT
                     ) {
-                        const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
+                        const [category] = StringUtil.splitFirst(block.opcode, '_');
                         // eslint-disable-next-line no-use-before-define
-                        const irFunc = IRGenerator.getExtensionIR(category)?.reporter?.[opcode];
+                        const irFunc = IRGenerator.getExtensionIR(category)?.reporter;
                         if (irFunc) {
                             try {
                                 return irFunc(this, block);
@@ -1343,9 +1343,9 @@ class ScriptTreeGenerator {
                         type === BlockType.COMMAND || type === BlockType.CONDITIONAL ||
                         type === BlockType.LOOP || (dualBlock && (!this.thread.stackClick || !block.topLevel || block.next))
                     ) {
-                        const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
+                        const [category] = StringUtil.splitFirst(block.opcode, '_');
                         // eslint-disable-next-line no-use-before-define
-                        const irFunc = IRGenerator.getExtensionIR(category)?.command?.[opcode];
+                        const irFunc = IRGenerator.getExtensionIR(category)?.command;
                         if (irFunc) {
                             try {
                                 return irFunc(this, block);
