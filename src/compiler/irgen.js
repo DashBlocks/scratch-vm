@@ -83,8 +83,6 @@ class ScriptTreeGenerator {
 
         this.usesTimer = false;
 
-        this.usesCompiledExtPrimitives = true;
-
         this.namesOfCostumesAndSounds = new Set();
         for (const target of this.runtime.targets) {
             if (target.isOriginal) {
@@ -869,30 +867,13 @@ class ScriptTreeGenerator {
                         type === BlockType.REPORTER || type === BlockType.BOOLEAN ||
                         type === BlockType.ARRAY || type === BlockType.OBJECT
                     ) {
-                        if (this.usesCompiledExtPrimitives) {
-                            const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
-                            // eslint-disable-next-line no-use-before-define
-                            const irFunc = IRGenerator.getExtensionIR(category)?.reporter?.[opcode];
-                            if (irFunc) {
-                                try {
-                                    const [returnType, inputs, yields] = irFunc(this, block, {
-                                        IntermediateInput,
-                                        IntermediateStackBlock,
-                                        IntermediateStack,
-                                        InputOpcode,
-                                        StackOpcode,
-                                        InputType,
-                                        SCALAR_TYPE,
-                                        LIST_TYPE
-                                    });
-                                    return new IntermediateInput(
-                                        InputOpcode.COMPILED_EXT_PRIMITIVE,
-                                        returnType in InputType ? returnType : InputType.ANY,
-                                        {category, opcode, inputs: inputs ?? {}},
-                                        yields ?? false
-                                    );
-                                } catch { /* ignore */ }
-                            }
+                        const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
+                        // eslint-disable-next-line no-use-before-define
+                        const irFunc = IRGenerator.getExtensionIR(category)?.reporter?.[opcode];
+                        if (irFunc) {
+                            try {
+                                return irFunc(this, block);
+                            } catch { /* ignore */ }
                         }
                         return this.descendCompatLayerInput(block);
                     }
@@ -1362,29 +1343,13 @@ class ScriptTreeGenerator {
                         type === BlockType.COMMAND || type === BlockType.CONDITIONAL ||
                         type === BlockType.LOOP || (dualBlock && (!this.thread.stackClick || !block.topLevel || block.next))
                     ) {
-                        if (this.usesCompiledExtPrimitives) {
-                            const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
-                            // eslint-disable-next-line no-use-before-define
-                            const irFunc = IRGenerator.getExtensionIR(category)?.command?.[opcode];
-                            if (irFunc) {
-                                try {
-                                    const [inputs, yields] = irFunc(this, block, {
-                                        IntermediateInput,
-                                        IntermediateStackBlock,
-                                        IntermediateStack,
-                                        InputOpcode,
-                                        StackOpcode,
-                                        InputType,
-                                        SCALAR_TYPE,
-                                        LIST_TYPE
-                                    });
-                                    return new IntermediateStackBlock(
-                                        StackOpcode.COMPILED_EXT_PRIMITIVE,
-                                        {category, opcode, inputs: inputs ?? {}},
-                                        yields ?? false
-                                    );
-                                } catch { /* ignore */ }
-                            }
+                        const [category, opcode] = StringUtil.splitFirst(block.opcode, '_');
+                        // eslint-disable-next-line no-use-before-define
+                        const irFunc = IRGenerator.getExtensionIR(category)?.command?.[opcode];
+                        if (irFunc) {
+                            try {
+                                return irFunc(this, block);
+                            } catch { /* ignore */ }
                         }
                         return this.descendCompatLayerStack(block);
                     }
@@ -1780,8 +1745,6 @@ class ScriptTreeGenerator {
                 switch (flag) {
                 case 'nocompile':
                     throw new Error('Script explicitly disables compilation');
-                case 'nocompiledextprimitives':
-                    this.usesCompiledExtPrimitives = false;
                 case 'stuck':
                     this.script.warpTimer = true;
                     break;
