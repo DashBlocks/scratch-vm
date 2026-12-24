@@ -218,6 +218,7 @@ class ExtensionManager {
                 ...require('../compiler/enums.js'),
                 ...require('../compiler/intermediate'),
                 ...JSGenerator.unstable_exports,
+                environment: require('../compiler/environment'),
                 SCALAR_TYPE: '',
                 LIST_TYPE: 'list'
             };
@@ -336,6 +337,7 @@ class ExtensionManager {
                 ...require('../compiler/enums.js'),
                 ...require('../compiler/intermediate'),
                 ...JSGenerator.unstable_exports,
+                environment: require('../compiler/environment'),
                 SCALAR_TYPE: '',
                 LIST_TYPE: 'list'
             };
