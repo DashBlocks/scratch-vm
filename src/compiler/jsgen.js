@@ -1346,8 +1346,9 @@ class JSGenerator {
     /**
      * @param {IntermediateStack} stack
      * @param {Frame} frame
+     * @param {Record<string, any>} [options]
      */
-    descendStack (stack, frame) {
+    descendStack (stack, frame, options = {}) {
         // Entering a stack -- all bets are off.
         // TODO: allow if/else to inherit values
         this.pushFrame(frame);
@@ -1357,7 +1358,7 @@ class JSGenerator {
             const jsFunc = info?.stackStart;
             if (!jsFunc) continue;
             try {
-                jsFunc(this, stack, frame);
+                jsFunc(this, stack, frame, options);
             } catch (error) {
                 log.warn(`JS: Unexpected error in "stackStart" compiler extender, registered by extension: ${category}`, stack, frame, error);
                 throw new Error(`JS: Unexpected error in "stackStart" compiler extender, registered by extension: ${category}`);
@@ -1374,7 +1375,7 @@ class JSGenerator {
             const jsFunc = info?.stackEnd;
             if (!jsFunc) continue;
             try {
-                jsFunc(this, stack, frame);
+                jsFunc(this, stack, frame, options);
             } catch (error) {
                 log.warn(`JS: Unexpected error in "stackEnd" compiler extender, registered by extension: ${category}`, stack, frame, error);
                 throw new Error(`JS: Unexpected error in "stackEnd" compiler extender, registered by extension: ${category}`);
@@ -1389,14 +1390,15 @@ class JSGenerator {
     /**
      * @param {IntermediateStack} stack
      * @param {Frame} frame
+     * @param {Record<string, any>} [options]
      * @returns {string}
      */
-    descendStackInline (stack, frame) {
+    descendStackInline (stack, frame, options) {
         // Save current source and set current source to empty.
         const ogSource = this.source;
         this.source = '';
 
-        this.descendStack(stack, frame);
+        this.descendStack(stack, frame, options);
 
         // Save source of descended stack and restore previously saved source.
         const stackSource = this.source;
