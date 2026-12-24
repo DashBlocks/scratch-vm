@@ -186,6 +186,24 @@ class IROptimizer {
             return InputType.STRING;
         }
 
+        case InputOpcode.CAST_ARRAY: {
+            const innerType = inputs.target.type;
+            if ((innerType & InputType.ARRAY) === innerType) return innerType;
+            return InputType.ARRAY;
+        }
+
+        case InputOpcode.CAST_OBJECT: {
+            const innerType = inputs.target.type;
+            if ((innerType & InputType.OBJECT) === innerType) return innerType;
+            return InputType.OBJECT;
+        }
+
+        case InputOpcode.CAST_JSON: {
+            const innerType = inputs.target.type;
+            if ((innerType & InputType.JSON) === innerType) return innerType;
+            return InputType.JSON;
+        }
+
         case InputOpcode.OP_ADD: {
             const leftType = inputs.left.type;
             const rightType = inputs.right.type;
@@ -592,6 +610,20 @@ class IROptimizer {
             modified = state.or(trueState) || modified;
             break;
         }
+        case StackOpcode.CONTROL_IF_ELSE_EXPANDABLE: {
+            modified = this.analyzeInputs(inputs.branches.map(({condition}) => condition), state) || modified;
+            const newStates = [];
+            for (const {substack} in inputs.branches) {
+                const newState = state.clone();
+                newStates.unshift(newState);
+                modified = this.analyzeStack(substack, newState) || modified;
+            }
+            modified = this.analyzeStack(inputs.elseBranch, state) || modified;
+            for (const newState in newStates) {
+                modified = state.or(newState) || modified;
+            }
+            break;
+        }
         case StackOpcode.CONTROL_STOP_SCRIPT:
         case StackOpcode.PROCEDURE_RETURN: {
             modified = this.analyzeInputs(inputs, state) || modified;
@@ -757,6 +789,30 @@ class IROptimizer {
         case InputOpcode.CAST_STRING: {
             const targetType = input.inputs.target.type;
             if ((targetType & InputType.STRING) === targetType) {
+                return input.inputs.target;
+            }
+            return input;
+        }
+
+        case InputOpcode.CAST_ARRAY: {
+            const targetType = input.inputs.target.type;
+            if ((targetType & InputType.ARRAY) === targetType) {
+                return input.inputs.target;
+            }
+            return input;
+        }
+
+        case InputOpcode.CAST_OBJECT: {
+            const targetType = input.inputs.target.type;
+            if ((targetType & InputType.OBJECT) === targetType) {
+                return input.inputs.target;
+            }
+            return input;
+        }
+
+        case InputOpcode.CAST_JSON: {
+            const targetType = input.inputs.target.type;
+            if ((targetType & InputType.JSON) === targetType) {
                 return input.inputs.target;
             }
             return input;
