@@ -241,6 +241,10 @@ class JSGenerator {
                         `} catch (${thrownValue}) {`, // close try
                         `if (${branchVariable}.runnedCatcherBranch || typeof ${branchVariable}.options?.catcherBranchNum !== "number" || !(${thrownValue} instanceof globalState.DashError || ${thrownValue}?.[globalState.EXPECTED_THROWABLE])) throw ${thrownValue};`,
                         `${branchVariable}.runnedCatcherBranch = ${branchVariable}.options.catcherBranchNum;`,
+                        // Set thread.compatibilitySubstituteTarget to this frame's target, because
+                        // exception throw interrupts an execution of a substacks, which doesn't restore
+                        // thread.compatibilitySubstituteTarget to this frame's target.
+                        `thread.compatibilitySubstituteTarget = thread.target === target ? null : target;`,
                         `}`, // close catch
                         this.yieldLoopInline(),
                         `}`, // close while
@@ -786,6 +790,10 @@ class JSGenerator {
                 this.source += `} catch (${thrownValue}) {\n`; // close try
                 this.source += `if (${branchVariable}.runnedCatcherBranch || typeof ${branchVariable}.options?.catcherBranchNum !== "number" || !(${thrownValue} instanceof globalState.DashError || ${thrownValue}?.[globalState.EXPECTED_THROWABLE])) throw ${thrownValue};\n`;
                 this.source += `${branchVariable}.runnedCatcherBranch = ${branchVariable}.options.catcherBranchNum;\n`;
+                // Set thread.compatibilitySubstituteTarget to this frame's target, because
+                // exception throw interrupts an execution of a substacks, which doesn't restore
+                // thread.compatibilitySubstituteTarget to this frame's target.
+                this.source += `thread.compatibilitySubstituteTarget = thread.target === target ? null : target;\n`;
                 this.source += `}\n`; // close catch
                 this.yieldLoop();
                 this.source += `}\n`; // close while
@@ -937,6 +945,10 @@ class JSGenerator {
             const thrownValue = this.thrownValueProps.next();
             this.source += `} catch (${thrownValue}) {\n`;
             this.source += `if (!(${thrownValue} instanceof globalState.DashError) && !${thrownValue}?.[globalState.EXPECTED_THROWABLE]) throw ${thrownValue};\n`;
+            // Set thread.compatibilitySubstituteTarget to this frame's target, because
+            // exception throw interrupts an execution of a substacks, which doesn't restore
+            // thread.compatibilitySubstituteTarget to this frame's target.
+            this.source += `thread.compatibilitySubstituteTarget = thread.target === target ? null : target;\n`;
             this.descendStack(node.catch, new Frame(false));
             this.source += `}\n`;
             break;
