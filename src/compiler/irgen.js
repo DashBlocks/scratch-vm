@@ -1814,7 +1814,6 @@ class ScriptTreeGenerator {
     generate (topBlockId) {
         this.blocks.populateProcedureCache();
 
-        this.firstDescending
         this.script.topBlockId = topBlockId;
 
         const topBlock = this.getBlockById(topBlockId);
