@@ -71,8 +71,11 @@ class DashConsoleBlocks {
     moveCursor (args) {
         if (this.runtime.console) {
             const row = Cast.toListIndex(args.ROW, this.runtime.console.state.linesCount, false);
-            const symbol = Cast.toListIndex(args.SYMBOL, this.runtime.console.state.symbols, false);
-            if (row === Cast.LIST_INVALID || symbol === Cast.LIST_INVALID) {
+            if (row === Cast.LIST_INVALID) {
+                return;
+            }
+            const symbol = Cast.toListIndex(args.SYMBOL, (this.runtime.console.props.lines[row] || '').length + 1, false);
+            if (symbol === Cast.LIST_INVALID) {
                 return;
             }
             this.runtime.console.props.setConsoleCursor(row - 1, symbol - 1);
