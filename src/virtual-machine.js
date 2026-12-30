@@ -4,6 +4,7 @@ if (typeof TextEncoder === 'undefined') {
 } else {
     _TextEncoder = TextEncoder;
 }
+let goboscriptToolsPromise;
 const EventEmitter = require('events');
 const JSZip = require('@turbowarp/jszip');
 
@@ -423,6 +424,33 @@ class VirtualMachine extends EventEmitter {
         this.runtime.dispose();
         this.editingTarget = null;
         this.emitTargetsUpdate(false /* Don't emit project change */);
+    }
+
+    /**
+     * Get Goboscript instances from its build.
+     */
+    getGoboscriptTools (baseURL) {
+        if (!goboscriptToolsPromise) {
+            goboscriptToolsPromise = (async () => {
+                const compilerURL = new URL('compiler/goboscript.js', baseURL).href;
+                const decompilerURL = new URL('decompiler/sb2gs_wasm.js', baseURL).href;
+
+                const [goboscript, sb2gs] = await Promise.all([
+                    import(/* webpackIgnore: true */ compilerURL),
+                    import(/* webpackIgnore: true */ decompilerURL)
+                ]);
+
+                await Promise.all([goboscript.default(), sb2gs.default()]);
+                goboscript.initialize();
+
+                return {goboscript, sb2gs};
+            })().catch(error => {
+                goboscriptToolsPromise = undefined;
+                throw error;
+            });
+        }
+
+        return goboscriptToolsPromise;
     }
 
     /**
