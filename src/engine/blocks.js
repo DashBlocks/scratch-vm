@@ -791,6 +791,9 @@ class Blocks {
             }
             break;
         }
+        case 'shadow':
+            block.shadow = args.value;
+            break;
         }
 
         this.emitProjectChanged();
