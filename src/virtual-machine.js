@@ -569,9 +569,11 @@ class VirtualMachine extends EventEmitter {
     /**
      * Load a Scratch project from a .sb, .sb2, .sb3 or json string.
      * @param {string | object} input A json string, object, or ArrayBuffer representing the project to load.
+     * @param {object} [options] Loading options.
+     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @return {!Promise} Promise that resolves after targets are installed.
      */
-    loadProject (input) {
+    loadProject (input, options = {}) {
         if (typeof input === 'object' && !(input instanceof ArrayBuffer) &&
           !ArrayBuffer.isView(input)) {
             // If the input is an object and not any ArrayBuffer
@@ -621,7 +623,7 @@ class VirtualMachine extends EventEmitter {
             });
 
         return validationPromise
-            .then(validatedInput => this.deserializeProject(validatedInput[0], validatedInput[1]))
+            .then(validatedInput => this.deserializeProject(validatedInput[0], validatedInput[1], options))
             .then(() => this.runtime.handleProjectLoaded())
             .catch(error => {
                 // Intentionally rejecting here (want errors to be handled by caller)
@@ -1161,11 +1163,15 @@ class VirtualMachine extends EventEmitter {
      * Load a project from a Scratch JSON representation.
      * @param {string} projectJSON JSON string representing a project.
      * @param {?JSZip} zip Optional zipped project containing assets to be loaded.
+     * @param {object} [options] Loading options.
+     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @returns {Promise} Promise that resolves after the project has loaded
      */
-    deserializeProject (projectJSON, zip) {
-        // Clear the current runtime
-        this.clear();
+    deserializeProject (projectJSON, zip, options = {}) {
+        if (!options.preserveRuntime) {
+            // Clear the current runtime
+            this.clear();
+        }
 
         if (typeof performance !== 'undefined') {
             performance.mark('scratch-vm-deserialize-start');
@@ -1200,7 +1206,7 @@ class VirtualMachine extends EventEmitter {
                         log.error(e);
                     }
                 }
-                return this.installTargets(targets, extensions, true, layerOrder);
+                return this.installTargets(targets, extensions, true, layerOrder, options);
             });
     }
 
@@ -1242,9 +1248,11 @@ class VirtualMachine extends EventEmitter {
      * @param {ImportedExtensionsInfo} extensions - metadata about extensions used by these targets
      * @param {boolean} wholeProject - set to true if installing a whole project, as opposed to a single sprite.
      * @param {number[]} [layerOrder] - layer order of each target, same order as targets.
+     * @param {object} [options] Loading options.
+     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @returns {Promise} resolved once targets have been installed
      */
-    async installTargets (targets, extensions, wholeProject, layerOrder) {
+    async installTargets (targets, extensions, wholeProject, layerOrder, options = {}) {
         await this.extensionManager.allAsyncExtensionsLoaded();
 
         let layerOrders = null;
@@ -1260,6 +1268,20 @@ class VirtualMachine extends EventEmitter {
         targets = targets.filter(target => !!target);
 
         return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(() => {
+            if (options.preserveRuntime) {
+                this.runtime.stopAll();
+                const oldTargets = this.runtime.targets.slice();
+                this.runtime.targets = [];
+                this.runtime.executableTargets = [];
+                this.runtime._stageTarget = null;
+                this.editingTarget = null;
+
+                for (const target of oldTargets) {
+                    if (target.isOriginal) target.deleteMonitors();
+                    target.dispose();
+                }
+            }
+
             targets.forEach(target => {
                 this.runtime.addTarget(target);
                 (/** @type RenderedTarget */ target).updateAllDrawableProperties();
@@ -1288,6 +1310,9 @@ class VirtualMachine extends EventEmitter {
 
             // Update the VM user's knowledge of targets and blocks on the workspace.
             this.emitTargetsUpdate(false /* Don't emit project change */);
+            if (options.preserveRuntime) {
+                this.runtime.emitProjectChanged();
+            }
             this.emitWorkspaceUpdate();
             this.runtime.setEditingTarget(this.editingTarget);
             this.runtime.ioDevices.cloud.setStage(this.runtime.getTargetForStage());
