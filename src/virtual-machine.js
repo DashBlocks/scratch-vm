@@ -4,7 +4,6 @@ if (typeof TextEncoder === 'undefined') {
 } else {
     _TextEncoder = TextEncoder;
 }
-let goboscriptToolsPromise;
 const EventEmitter = require('events');
 const JSZip = require('@turbowarp/jszip');
 
@@ -427,75 +426,6 @@ class VirtualMachine extends EventEmitter {
     }
 
     /**
-     * Get Goboscript instances from its build.
-     * @param {string} baseURL Base URL to get Goboscript build from.
-     */
-    getGoboscriptTools (baseURL) {
-        if (!goboscriptToolsPromise) {
-            goboscriptToolsPromise = (async () => {
-                const compilerURL = new URL('compiler/goboscript.js', baseURL).href;
-                const decompilerURL = new URL('decompiler/sb2gs_wasm.js', baseURL).href;
-
-                const [goboscript, sb2gs] = await Promise.all([
-                    import(/* webpackIgnore: true */ compilerURL),
-                    import(/* webpackIgnore: true */ decompilerURL)
-                ]);
-
-                await Promise.all([goboscript.default(), sb2gs.default()]);
-                goboscript.initialize();
-
-                return {goboscript, sb2gs};
-            })().catch(error => {
-                goboscriptToolsPromise = undefined;
-                throw error;
-            });
-        }
-
-        return goboscriptToolsPromise;
-    }
-
-    /**
-     * Decompile current project into Goboscript.
-     * @param {string} baseURL Base URL to get Goboscript build from.
-     */
-    async decompileGoboscript (baseURL) {
-        const {sb2gs} = await this.getGoboscriptTools(baseURL);
-        const sb3 = await this.saveProjectSb3('uint8array');
-
-        const code = sb2gs.decompileCodeFiles(sb3);
-        if (code.error) throw new Error(code.error);
-
-        const assets = sb2gs.decompileAssetFiles(sb3);
-        if (assets.error) throw new Error(assets.error);
-
-        return {...code.value, ...assets.value};
-    }
-
-    /**
-     * Compile Goboscript into SB3 project.
-     * @param {string} baseURL Base URL to get Goboscript build from.
-     * @param {object} projectFiles Object of project files and their Goboscript content.
-     */
-    async compileGoboscript (baseURL, projectFiles) {
-        const {goboscript} = await this.getGoboscriptTools(baseURL);
-        const memFS = {files: {}};
-        const encoder = new TextEncoder();
-
-        for (const [path, content] of Object.entries(projectFiles)) {
-            const bytes = typeof content === 'string' ? encoder.encode(content) : content;
-            let binary = '';
-            for (const byte of bytes) binary += String.fromCharCode(byte);
-
-            memFS.files[`project/${path}`] = {inner: btoa(binary)};
-        }
-
-        const {file, artifact} = goboscript.build(memFS);
-        const sb3 = Uint8Array.from(atob(file), char => char.charCodeAt(0));
-
-        return {sb3, artifact};
-    }
-
-    /**
      * Get data for playground. Data comes back in an emitted event.
      */
     getPlaygroundData () {
@@ -569,11 +499,9 @@ class VirtualMachine extends EventEmitter {
     /**
      * Load a Scratch project from a .sb, .sb2, .sb3 or json string.
      * @param {string | object} input A json string, object, or ArrayBuffer representing the project to load.
-     * @param {object} [options] Loading options.
-     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @return {!Promise} Promise that resolves after targets are installed.
      */
-    loadProject (input, options = {}) {
+    loadProject (input) {
         if (typeof input === 'object' && !(input instanceof ArrayBuffer) &&
           !ArrayBuffer.isView(input)) {
             // If the input is an object and not any ArrayBuffer
@@ -623,7 +551,7 @@ class VirtualMachine extends EventEmitter {
             });
 
         return validationPromise
-            .then(validatedInput => this.deserializeProject(validatedInput[0], validatedInput[1], options))
+            .then(validatedInput => this.deserializeProject(validatedInput[0], validatedInput[1]))
             .then(() => this.runtime.handleProjectLoaded())
             .catch(error => {
                 // Intentionally rejecting here (want errors to be handled by caller)
@@ -1163,15 +1091,11 @@ class VirtualMachine extends EventEmitter {
      * Load a project from a Scratch JSON representation.
      * @param {string} projectJSON JSON string representing a project.
      * @param {?JSZip} zip Optional zipped project containing assets to be loaded.
-     * @param {object} [options] Loading options.
-     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @returns {Promise} Promise that resolves after the project has loaded
      */
-    deserializeProject (projectJSON, zip, options = {}) {
-        if (!options.preserveRuntime) {
-            // Clear the current runtime
-            this.clear();
-        }
+    deserializeProject (projectJSON, zip) {
+        // Clear the current runtime
+        this.clear();
 
         if (typeof performance !== 'undefined') {
             performance.mark('scratch-vm-deserialize-start');
@@ -1206,7 +1130,7 @@ class VirtualMachine extends EventEmitter {
                         log.error(e);
                     }
                 }
-                return this.installTargets(targets, extensions, true, layerOrder, options);
+                return this.installTargets(targets, extensions, true, layerOrder);
             });
     }
 
@@ -1248,14 +1172,10 @@ class VirtualMachine extends EventEmitter {
      * @param {ImportedExtensionsInfo} extensions - metadata about extensions used by these targets
      * @param {boolean} wholeProject - set to true if installing a whole project, as opposed to a single sprite.
      * @param {number[]} [layerOrder] - layer order of each target, same order as targets.
-     * @param {object} [options] Loading options.
-     * @param {boolean} [options.preserveRuntime] Replace targets without clearing runtime UI state.
      * @returns {Promise} resolved once targets have been installed
      */
-    async installTargets (targets, extensions, wholeProject, layerOrder, options = {}) {
+    async installTargets (targets, extensions, wholeProject, layerOrder) {
         await this.extensionManager.allAsyncExtensionsLoaded();
-        const previousEditingTargetId = options.preserveRuntime && this.editingTarget ?
-            this.editingTarget.id : null;
 
         let layerOrders = null;
         if (layerOrder) {
@@ -1270,20 +1190,6 @@ class VirtualMachine extends EventEmitter {
         targets = targets.filter(target => !!target);
 
         return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(() => {
-            if (options.preserveRuntime) {
-                this.runtime.stopAll();
-                const oldTargets = this.runtime.targets.slice();
-                this.runtime.targets = [];
-                this.runtime.executableTargets = [];
-                this.runtime._stageTarget = null;
-                this.editingTarget = null;
-
-                for (const target of oldTargets) {
-                    if (target.isOriginal) target.deleteMonitors();
-                    target.dispose();
-                }
-            }
-
             targets.forEach(target => {
                 this.runtime.addTarget(target);
                 (/** @type RenderedTarget */ target).updateAllDrawableProperties();
@@ -1295,14 +1201,8 @@ class VirtualMachine extends EventEmitter {
                 this.runtime.executableTargets.sort((a, b) => layerOrders.get(a) - layerOrders.get(b));
             }
 
-            // Preserve the selected target when replacing a project in place.
-            const previousEditingTarget = previousEditingTargetId ?
-                targets.find(target => target.id === previousEditingTargetId) : null;
-
             // Select the first target for editing, e.g., the first sprite.
-            if (previousEditingTarget) {
-                this.editingTarget = previousEditingTarget;
-            } else if (wholeProject && (targets.length > 1)) {
+            if (wholeProject && (targets.length > 1)) {
                 this.editingTarget = targets[1];
             } else {
                 this.editingTarget = targets[0];
@@ -1318,9 +1218,6 @@ class VirtualMachine extends EventEmitter {
 
             // Update the VM user's knowledge of targets and blocks on the workspace.
             this.emitTargetsUpdate(false /* Don't emit project change */);
-            if (options.preserveRuntime) {
-                this.runtime.emitProjectChanged();
-            }
             this.emitWorkspaceUpdate();
             this.runtime.setEditingTarget(this.editingTarget);
             this.runtime.ioDevices.cloud.setStage(this.runtime.getTargetForStage());
